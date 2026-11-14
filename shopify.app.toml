@@ -12,32 +12,20 @@ automatically_update_urls_on_dev = true
 api_version = "2026-10"
 
   [[webhooks.subscriptions]]
-  uri = "https://all-in-one-promotions.onrender.com/api/webhooks/shop/update"
-  topics = [ "shop/update" ]
-
-  [[webhooks.subscriptions]]
-  uri = "https://all-in-one-promotions.onrender.com/api/webhooks/customers/data_request"
+  uri = "https://all-in-one-promotions-production.up.railway.app/api/webhooks/customers/data_request"
   compliance_topics = [ "customers/data_request" ]
 
   [[webhooks.subscriptions]]
-  uri = "https://all-in-one-promotions.onrender.com/api/webhooks/customers/redact"
+  uri = "https://all-in-one-promotions-production.up.railway.app/api/webhooks/customers/redact"
   compliance_topics = [ "customers/redact" ]
 
   [[webhooks.subscriptions]]
-  uri = "https://all-in-one-promotions.onrender.com/api/webhooks/shop/redact"
+  uri = "https://all-in-one-promotions-production.up.railway.app/api/webhooks/shop/redact"
   compliance_topics = [ "shop/redact" ]
 
   [[webhooks.subscriptions]]
-  uri = "https://all-in-one-promotions.onrender.com/api/webhooks/app/uninstalled"
+  uri = "https://all-in-one-promotions-production.up.railway.app/api/webhooks/app/uninstalled"
   topics = [ "app/uninstalled" ]
-
-  [[webhooks.subscriptions]]
-  uri = "https://all-in-one-promotions.onrender.com/api/webhooks/products/delete"
-  topics = [ "products/delete" ]
-
-  [[webhooks.subscriptions]]
-  uri = "https://all-in-one-promotions.onrender.com/api/webhooks/products/update"
-  topics = [ "products/update" ]
 
 [access_scopes]
 # Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
