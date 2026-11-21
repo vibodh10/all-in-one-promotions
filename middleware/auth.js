@@ -11,6 +11,7 @@ import { shopifyApi, LATEST_API_VERSION } from "@shopify/shopify-api";
 import pool from "../utils/db.js";
 import {
     getValidOfflineAccessToken,
+    exchangeOfflineToken,
 } from "../utils/tokenManager.js";
 
 const router = express.Router();
