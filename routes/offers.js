@@ -1,8 +1,9 @@
+import { failure } from "../utils/telemetry.js";
 // routes/offers.js
 import express from "express";
 const router = express.Router();
 
-import { verifyRequest } from "../middleware/auth.js";
+export const storefrontRouter = express.Router();
 import Offer from "../models/Offer.js";
 import database from "../utils/database.js";
 import {
@@ -15,14 +16,7 @@ import {
 import pool from "../utils/db.js";
 import { camelize } from "../utils/camelize.js";
 import { sendEmail } from "../utils/email.js";
-import {getValidOfflineAccessToken} from "../utils/tokenManager.js";
 
-/* ================================
-   TOKEN HELPER (CRITICAL FIX)
-================================ */
-export async function getAccessToken(shop) {
-  return await getValidOfflineAccessToken(shop);
-}
 
 /* ================================
    SETTINGS
@@ -40,7 +34,7 @@ async function getShopSettings(shop) {
 /* ======================================================
    STOREFRONT (App Proxy)
 ====================================================== */
-router.get("/offers", async (req, res) => {
+storefrontRouter.get("/offers", async (req, res) => {
   const { productId, shop } = req.query;
 
   if (!productId || !shop) {
@@ -109,7 +103,7 @@ router.get("/offers", async (req, res) => {
 
     res.json({ offers: rolloutAwareOffers, settings });
   } catch (err) {
-    console.error("Error fetching offers:", err);
+    failure("storefront.offers", err);
     res.status(500).json({ error: "Failed to load offers" });
   }
 });
@@ -117,7 +111,7 @@ router.get("/offers", async (req, res) => {
 /* ======================================================
    GET ALL OFFERS
 ====================================================== */
-router.get("/", verifyRequest, async (req, res) => {
+router.get("/", async (req, res) => {
   try {
     const shopId = req.shop;
     const { status, type } = req.query;
@@ -134,7 +128,7 @@ router.get("/", verifyRequest, async (req, res) => {
       count: offers.length,
     });
   } catch (error) {
-    console.error("Error fetching offers:", error);
+    failure("offers.list", error);
     res.status(500).json({ error: "Failed to fetch offers" });
   }
 });
@@ -142,7 +136,7 @@ router.get("/", verifyRequest, async (req, res) => {
 /* ======================================================
    DUPLICATE OFFER
 ====================================================== */
-router.post("/:id/duplicate", verifyRequest, async (req, res) => {
+router.post("/:id/duplicate", async (req, res) => {
   try {
     const { id } = req.params;
     const shopId = req.shop;
@@ -169,7 +163,7 @@ router.post("/:id/duplicate", verifyRequest, async (req, res) => {
 
     res.json({ success: true, data: created });
   } catch (err) {
-    console.error("Duplicate offer error:", err);
+    failure("offers.duplicate", err);
     res.status(500).json({ error: "Failed to duplicate offer" });
   }
 });
@@ -177,7 +171,7 @@ router.post("/:id/duplicate", verifyRequest, async (req, res) => {
 /* ======================================================
    GET SINGLE OFFER
 ====================================================== */
-router.get("/:id", verifyRequest, async (req, res) => {
+router.get("/:id", async (req, res) => {
   try {
     const { id } = req.params;
     const shopId = req.shop;
@@ -189,7 +183,7 @@ router.get("/:id", verifyRequest, async (req, res) => {
 
     res.json({ success: true, data: camelize(offer) });
   } catch (error) {
-    console.error("Error fetching offer:", error);
+    failure("offers.read", error);
     res.status(500).json({ error: "Failed to fetch offer" });
   }
 });
@@ -197,13 +191,10 @@ router.get("/:id", verifyRequest, async (req, res) => {
 /* ======================================================
    CREATE OFFER
 ====================================================== */
-router.post("/", verifyRequest, async (req, res) => {
+router.post("/", async (req, res) => {
   try {
     const shop = req.shop;
-    const accessToken = await getAccessToken(shop);
-
-    console.log("SHOP:", shop);
-    console.log("TOKEN FROM DB:", accessToken);
+    const accessToken = req.accessToken;
 
     if (!accessToken) {
       return res.status(401).json({ error: "Shop not authenticated" });
@@ -316,7 +307,7 @@ router.post("/", verifyRequest, async (req, res) => {
     });
 
   } catch (error) {
-    console.error("POST offer error:", error);
+    failure("offers.create", error);
     res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -324,11 +315,11 @@ router.post("/", verifyRequest, async (req, res) => {
 /* ======================================================
    UPDATE OFFER
 ====================================================== */
-router.put("/:id", verifyRequest, async (req, res) => {
+router.put("/:id", async (req, res) => {
   try {
     const { id } = req.params;
     const shop = req.shop;
-    const accessToken = await getAccessToken(shop);
+    const accessToken = req.accessToken;
 
     const existing = await database.getOfferById(id, shop);
     if (!existing) return res.status(404).json({ error: "Offer not found" });
@@ -347,7 +338,7 @@ router.put("/:id", verifyRequest, async (req, res) => {
     res.json({ success: true, data: refreshed });
 
   } catch (error) {
-    console.error("PUT offer error:", error);
+    failure("offers.update", error);
     res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -355,12 +346,12 @@ router.put("/:id", verifyRequest, async (req, res) => {
 /* ======================================================
    STATUS
 ====================================================== */
-router.patch("/:id/status", verifyRequest, async (req, res) => {
+router.patch("/:id/status", async (req, res) => {
   try {
     const { id } = req.params;
     const { status } = req.body;
     const shop = req.shop;
-    const accessToken = await getAccessToken(shop);
+    const accessToken = req.accessToken;
 
     const offer = await database.getOfferById(id, shop);
     if (!offer) return res.status(404).json({ error: "Offer not found" });
@@ -450,7 +441,7 @@ router.patch("/:id/status", verifyRequest, async (req, res) => {
     res.json({ success: true, data: updated });
 
   } catch (err) {
-    console.error("Status update error:", err);
+    failure("offers.status", err);
     res.status(500).json({ error: "Failed to update status" });
   }
 });
@@ -458,11 +449,11 @@ router.patch("/:id/status", verifyRequest, async (req, res) => {
 /* ======================================================
    DELETE
 ====================================================== */
-router.delete("/:id", verifyRequest, async (req, res) => {
+router.delete("/:id", async (req, res) => {
   try {
     const { id } = req.params;
     const shop = req.shop;
-    const accessToken = await getAccessToken(shop);
+    const accessToken = req.accessToken;
 
     const offer = await database.getOfferById(id, shop);
 
@@ -474,7 +465,7 @@ router.delete("/:id", verifyRequest, async (req, res) => {
 
     res.json({ success: true });
   } catch (err) {
-    console.error("Delete offer error:", err);
+    failure("offers.delete", err);
     res.status(500).json({ error: "Failed to delete offer" });
   }
 });

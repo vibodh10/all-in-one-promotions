@@ -1,3 +1,4 @@
+import { record, offerMessage } from "../telemetry.js";
 import React, { useState, useEffect } from 'react';
 import {
     Page,
@@ -58,7 +59,7 @@ function OfferList() {
 
         } catch (err) {
 
-            console.error('Error fetching offers:', err);
+            record("offers.list", "failed");
             setError('Failed to load offers. Please try again.');
 
         } finally {
@@ -77,7 +78,7 @@ function OfferList() {
 
         } catch (err) {
 
-            console.error('Error deleting offer:', err);
+            record("offers.delete", "failed");
             setError('Failed to delete offer.');
 
         }
@@ -101,18 +102,18 @@ function OfferList() {
 
         } catch (err) {
 
-            console.error("Error updating offer status:", err);
+            record("offers.status", "failed");
 
             if (err.response && err.response.data) {
                 const backendMessage = err.response.data.error;
 
-                if (backendMessage) {
+                if (typeof backendMessage === "string" && backendMessage) {
                     if (backendMessage.includes("already exists")) {
                         setError(
                             "An active offer already exists for one or more of the selected products. Please pause it before activating this one."
                         );
                     } else {
-                        setError(backendMessage);
+                        setError(offerMessage(backendMessage, "Unable to update offer status. Please try again."));
                     }
                     return;
                 }
@@ -131,10 +132,10 @@ function OfferList() {
 
         } catch (err) {
 
-            console.error("Error duplicating offer:", err);
+            record("offers.duplicate", "failed");
 
             if (err.response?.data?.error) {
-                setError(err.response.data.error);
+                setError(offerMessage(err.response.data.error, "Failed to duplicate offer."));
             } else {
                 setError("Failed to duplicate offer.");
             }

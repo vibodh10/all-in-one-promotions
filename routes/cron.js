@@ -1,3 +1,4 @@
+import { failure, record, supportId } from "../utils/telemetry.js";
 import express from "express";
 import { sendWeeklyReports } from "../services/weeklyReports.js";
 import pool from "../utils/db.js";
@@ -6,7 +7,7 @@ import { refreshOfflineToken } from "../utils/tokenManager.js";
 const router = express.Router();
 
 router.get("/process-offers", async (req, res) => {
-    if (req.query.key !== process.env.CRON_SECRET) {
+    if (!process.env.CRON_SECRET?.trim() || req.query.key !== process.env.CRON_SECRET) {
         return res.status(403).send("Unauthorized");
     }
 
@@ -20,7 +21,7 @@ router.get("/process-offers", async (req, res) => {
 
 router.get("/weekly-report", async (req, res) => {
 
-    if (req.query.key !== process.env.CRON_SECRET) {
+    if (!process.env.CRON_SECRET?.trim() || req.query.key !== process.env.CRON_SECRET) {
         return res.status(403).send("Unauthorized");
     }
 
@@ -28,25 +29,23 @@ router.get("/weekly-report", async (req, res) => {
         await sendWeeklyReports();
         res.send("Reports sent");
     } catch (error) {
-        console.error(error);
+        failure("report.run", error);
         res.status(500).send("Failed");
     }
 
 });
 
 router.get("/refresh-expiring-tokens", async (req, res) => {
-    if (req.query.key !== process.env.CRON_SECRET) {
+    if (!process.env.CRON_SECRET?.trim() || req.query.key !== process.env.CRON_SECRET) {
         return res.status(403).send("Unauthorized");
     }
 
     try {
         const tokens = await pool.query(`
-            SELECT
-                shop,
-                refresh_token,
-                refresh_token_expires_at
-            FROM shop_tokens
-            WHERE token_type = 'expiring_offline'
+            SELECT t.shop FROM shop_tokens t JOIN shops s USING(shop)
+            LEFT JOIN merchant_onboarding m USING(shop)
+            WHERE (m.status IS NULL OR m.status = 'active')
+              AND t.access_token IS NOT NULL AND token_type = 'expiring_offline'
               AND refresh_token IS NOT NULL
               AND refresh_token_expires_at > NOW()
               AND refresh_token_expires_at <= NOW() + INTERVAL '14 days'
@@ -56,29 +55,19 @@ router.get("/refresh-expiring-tokens", async (req, res) => {
 
         for (const row of tokens.rows) {
             try {
-                await refreshOfflineToken(
-                    row.shop,
-                    row.refresh_token
-                );
+                await refreshOfflineToken(row.shop);
 
-                console.log(
-                    `Refresh-token safety cron succeeded for ${row.shop}`
-                );
+                record("cron.refresh", "ok");
 
                 results.push({
-                    shop: row.shop,
                     refreshed: true
                 });
             } catch (error) {
-                console.error(
-                    `Refresh-token safety cron failed for ${row.shop}:`,
-                    error
-                );
+                failure("cron.refresh", error);
 
                 results.push({
-                    shop: row.shop,
                     refreshed: false,
-                    error: error?.message || String(error)
+                    error: "Refresh failed"
                 });
             }
         }
@@ -95,14 +84,12 @@ router.get("/refresh-expiring-tokens", async (req, res) => {
             results
         });
     } catch (error) {
-        console.error(
-            "Refresh-token safety cron failed:",
-            error
-        );
+        failure("cron.refresh", error);
 
         return res.status(500).json({
             success: false,
-            error: error?.message || "Failed"
+            error: "Refresh failed",
+            supportId: supportId()
         });
     }
 });

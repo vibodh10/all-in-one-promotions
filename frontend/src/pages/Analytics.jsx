@@ -1,3 +1,4 @@
+import { record } from "../telemetry.js";
 import React, { useState, useEffect } from 'react';
 import {
     Page,
@@ -45,7 +46,7 @@ function Analytics() {
 
             setMetrics(response.data.data);
         } catch (err) {
-            console.error('Error fetching analytics:', err);
+            record("analytics.load", "failed");
             setError('Failed to load analytics. Please try again.');
         } finally {
             setLoading(false);
@@ -75,7 +76,7 @@ function Analytics() {
             link.click();
             link.remove();
         } catch (err) {
-            console.error('Error exporting analytics:', err);
+            record("analytics.export", "failed");
             setError('Failed to export analytics. Please try again.');
         } finally {
             setExporting(false);
@@ -131,31 +132,31 @@ function Analytics() {
             value: formatNumber(metrics.totalClicks),
             description: 'User interactions with offers'
         },
-        // {
-        //     title: 'Total Conversions',
-        //     value: formatNumber(metrics.totalConversions),
-        //     description: 'Completed purchases'
-        // },
-        // // {
-        //     title: 'Total Revenue',
-        //     value: formatCurrency(metrics.totalRevenue),
-        //     description: 'Generated from offers'
-        // },
+        {
+            title: 'Total Conversions',
+            value: formatNumber(metrics.totalConversions),
+            description: 'Completed purchases'
+        },
+        {
+            title: 'Total Revenue',
+            value: formatCurrency(metrics.totalRevenue),
+            description: 'Generated from offers'
+        },
         {
             title: 'Click-Through Rate',
             value: formatPercent(metrics.clickThroughRate),
             description: 'Clicks / Impressions'
         },
-        // {
-        //     title: 'Conversion Rate',
-        //     value: formatPercent(metrics.conversionRate),
-        //     description: 'Conversions / Impressions'
-        // },
-        // {
-        //     title: 'Average Order Value',
-        //     value: formatCurrency(metrics.averageOrderValue),
-        //     description: 'Per converted order'
-        // }
+        {
+            title: 'Conversion Rate',
+            value: formatPercent(metrics.conversionRate),
+            description: 'Conversions / Impressions'
+        },
+        {
+            title: 'Average Order Value',
+            value: formatCurrency(metrics.averageOrderValue),
+            description: 'Per converted order'
+        }
     ] : [];
 
     const offerRows = metrics?.topPerformingOffers?.map(offer => [

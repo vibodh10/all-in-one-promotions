@@ -1,3 +1,4 @@
+import { record } from "../telemetry.js";
 import React, { useState, useEffect } from 'react';
 import {
     Page,
@@ -86,8 +87,6 @@ function OfferEdit() {
             const response = await api.get(`/offers/${id}`);
             const data = response.data.data;
 
-            console.log("RAW API DATA:", data);
-
             setOfferData(prev => ({
                 ...prev,
                 ...data,
@@ -95,7 +94,7 @@ function OfferEdit() {
             }));
 
         } catch (err) {
-            console.error('Error fetching offer:', err);
+            record("offers.read", "failed");
             setError('Failed to load offer. Please try again.');
         } finally {
             setLoading(false);
@@ -166,7 +165,7 @@ function OfferEdit() {
                 navigate('/offers');
             }, 1500);
         } catch (err) {
-            console.error('Error updating offer:', err);
+            record("offers.update", "failed");
             setError('Failed to update offer. Please try again.');
         } finally {
             setSaving(false);
@@ -189,7 +188,7 @@ function OfferEdit() {
 
         } catch (err) {
 
-            console.error('Error deleting offer:', err);
+            record("offers.delete", "failed");
             setError('Failed to delete offer. Please try again.');
             setSaving(false);
 

@@ -1,34 +1,26 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { createApp } from "@shopify/app-bridge";
-import { Provider as AppBridgeProvider } from "@shopify/app-bridge-react";
 import App from "./App.jsx";
-import axios from "axios";
-import {setAppBridgeApp} from "./api/axios.js";
+import { connectShop } from "./api/embedded.js";
 
-axios.defaults.withCredentials = true;
+const root = ReactDOM.createRoot(document.getElementById("root"));
 
-const params = new URLSearchParams(window.location.search);
-const host = params.get("host");
+async function launch() {
+    root.render(<p role="status">Connecting to Shopify…</p>);
+    const result = await connectShop();
+    if (result.ready) {
+        const path = window.location.pathname.replace(/^\/frontend(?=\/|$)/, "") || "/";
+        root.render(<App initialPath={path} />);
+        return;
+    }
+    root.render(
+        <main style={{ font: "16px system-ui", margin: "2rem" }}>
+            <h1>Connect Oban</h1>
+            <p role="alert">{result.message}</p>
+            {result.support && <p>Support ID {result.support}</p>}
+            <button onClick={launch}>Try again</button>
+        </main>
+    );
+}
 
-const config = {
-    apiKey: import.meta.env.VITE_SHOPIFY_API_KEY,
-    host,
-    forceRedirect: true,
-};
-
-console.log("HOST:", host);
-console.log("API KEY:", import.meta.env.VITE_SHOPIFY_API_KEY);
-console.log("URL:", window.location.href);
-
-/* Initialize App Bridge for Shopify automated check */
-const app = createApp(config);
-console.log("APP CREATED", app);
-
-setAppBridgeApp(app);
-
-ReactDOM.createRoot(document.getElementById("root")).render(
-    <AppBridgeProvider config={config}>
-        <App />
-    </AppBridgeProvider>
-);
+void launch();

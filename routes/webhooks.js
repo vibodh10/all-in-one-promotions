@@ -1,6 +1,8 @@
+import { failure, record } from "../utils/telemetry.js";
 import express from "express";
 import crypto from "crypto";
-import pool from "../utils/db.js";
+import { uninstall } from "../utils/tokenManager.js";
+import { canonicalShop } from "../services/identity.js";
 
 const router = express.Router();
 
@@ -16,13 +18,13 @@ function verifyWebhook(req, res, next) {
             .digest("base64");
 
         if (!hmac || !crypto.timingSafeEqual(Buffer.from(digest), Buffer.from(hmac))) {
-            console.error("❌ Invalid webhook signature");
+            record("webhook.verify", "rejected");
             return res.status(401).send("Invalid webhook signature");
         }
 
         next();
     } catch (err) {
-        console.error("Webhook verification error:", err);
+        failure("webhook.verify", err);
         res.status(401).send("Webhook verification failed");
     }
 }
@@ -33,28 +35,25 @@ function verifyWebhook(req, res, next) {
  */
 router.post("/app/uninstalled", verifyWebhook, async (req, res) => {
     try {
-        const shop = req.get("X-Shopify-Shop-Domain");
-
-        console.log("🧹 APP_UNINSTALLED for:", shop);
-
-        if (!shop) {
-            console.error("❌ No shop domain in webhook");
-            return res.status(400).send("Missing shop");
+        record("webhook.uninstall", "received");
+        const body = JSON.parse(req.body.toString("utf8"));
+        const shop = canonicalShop(body.myshopify_domain);
+        if (!shop || shop !== req.get("X-Shopify-Shop-Domain") ||
+            req.get("X-Shopify-Topic") !== "app/uninstalled" ||
+            !Number.isSafeInteger(body.id) || body.id <= 0) {
+            record("webhook.uninstall", "rejected");
+            return res.status(400).send("Invalid installation");
         }
-
-        await pool.query(
-            `
-                UPDATE shop_tokens
-                SET access_token = null,
-                    updated_at = now()
-                WHERE shop = $1
-            `,
-            [shop]
-        );
-
+        const time = Date.parse(req.get("X-Shopify-Triggered-At"));
+        const event = crypto.createHash("sha256")
+            .update(req.get("X-Shopify-Event-Id") || req.get("X-Shopify-Webhook-Id") || req.body)
+            .digest("hex");
+        await uninstall(shop, "gid://shopify/Shop/" + body.id, event,
+            Number.isFinite(time) ? new Date(time) : null);
+        record("webhook.uninstall", "ok");
         res.status(200).send("OK");
     } catch (err) {
-        console.error("Webhook handler error:", err);
+        failure("webhook.uninstall", err);
         res.status(500).send("Error");
     }
 });
@@ -64,14 +63,12 @@ router.post("/app/uninstalled", verifyWebhook, async (req, res) => {
  */
 router.post("/customers/data_request", verifyWebhook, async (req, res) => {
     try {
-        const payload = JSON.parse(req.body.toString("utf8"));
-
-        console.log("📩 GDPR webhook: CUSTOMERS_DATA_REQUEST");
-        console.log(payload);
+        JSON.parse(req.body.toString("utf8"));
+        record("privacy.request", "received");
 
         res.status(200).send("OK");
     } catch (err) {
-        console.error("Webhook error:", err);
+        failure("privacy.request", err);
         res.status(500).send("Error");
     }
 });
@@ -81,14 +78,12 @@ router.post("/customers/data_request", verifyWebhook, async (req, res) => {
  */
 router.post("/customers/redact", verifyWebhook, async (req, res) => {
     try {
-        const payload = JSON.parse(req.body.toString("utf8"));
-
-        console.log("📩 GDPR webhook: CUSTOMERS_REDACT");
-        console.log(payload);
+        JSON.parse(req.body.toString("utf8"));
+        record("privacy.customer_redact", "received");
 
         res.status(200).send("OK");
     } catch (err) {
-        console.error("Webhook error:", err);
+        failure("privacy.customer_redact", err);
         res.status(500).send("Error");
     }
 });
@@ -98,16 +93,14 @@ router.post("/customers/redact", verifyWebhook, async (req, res) => {
  */
 router.post("/shop/redact", verifyWebhook, async (req, res) => {
     try {
-        const payload = JSON.parse(req.body.toString("utf8"));
-
-        console.log("📩 GDPR webhook: SHOP_REDACT");
-        console.log(payload);
+        JSON.parse(req.body.toString("utf8"));
+        record("privacy.shop_redact", "received");
 
         // TODO: delete shop data from DB if stored
 
         res.status(200).send("OK");
     } catch (err) {
-        console.error("Webhook error:", err);
+        failure("privacy.shop_redact", err);
         res.status(500).send("Error");
     }
 });

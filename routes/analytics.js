@@ -1,11 +1,10 @@
+import { failure } from "../utils/telemetry.js";
 import express from 'express';
 const router = express.Router();
 
-import { verifyRequest } from '../middleware/auth.js';
 import database from '../utils/database.js';
 
-// Apply authentication to all routes
-router.use(verifyRequest);
+// Authentication is applied once at the private API mount.
 
 /**
  * POST /api/analytics/event
@@ -63,7 +62,7 @@ router.post('/event', async (req, res) => {
       message: 'Event tracked successfully'
     });
   } catch (error) {
-    console.error('Error tracking event:', error);
+    failure("analytics.record", error);
     res.status(500).json({
       success: false,
       error: 'Failed to track event'
@@ -113,7 +112,7 @@ router.get('/offers/:id', async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Error fetching offer analytics:', error);
+    failure("analytics.offer", error);
     res.status(500).json({
       success: false,
       error: 'Failed to fetch analytics'
@@ -286,7 +285,7 @@ router.get('/dashboard', async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Error fetching dashboard analytics:', error);
+    failure("analytics.dashboard", error);
     res.status(500).json({
       success: false,
       error: 'Failed to fetch dashboard analytics'
@@ -322,7 +321,7 @@ router.get('/export', async (req, res) => {
     res.setHeader('Content-Disposition', 'attachment; filename=analytics-export.csv');
     res.send(csv);
   } catch (error) {
-    console.error('Error exporting analytics:', error);
+    failure("analytics.export", error);
     res.status(500).json({
       success: false,
       error: 'Failed to export analytics'

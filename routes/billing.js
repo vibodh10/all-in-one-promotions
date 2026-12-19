@@ -1,18 +1,15 @@
 // routes/billing.js
-import dotenv from 'dotenv';
-dotenv.config();
 
 import express from "express";
-import { verifyRequest } from "../middleware/auth.js";
 import { shopifyApi, LATEST_API_VERSION } from "@shopify/shopify-api";
 import database from "../utils/database.js";
+import { failure, shopifyLogger } from "../utils/telemetry.js";
 
 const router = express.Router();
 
-console.log("SHOPIFY_SCOPES:", process.env.SHOPIFY_SCOPES);
-
 // ✅ Create Shopify instance once
 const shopify = shopifyApi({
+    logger: shopifyLogger,
     apiKey: process.env.VITE_SHOPIFY_API_KEY,
     apiSecretKey: process.env.SHOPIFY_API_SECRET,
     scopes: process.env.SHOPIFY_SCOPES.split(","),
@@ -47,7 +44,7 @@ const BILLING_PLANS = {
     },
 };
 
-router.use(verifyRequest);
+// Authentication is applied once at the private API mount.
 
 // ✅ GET /api/billing/plans
 router.get("/plans", async (req, res) => {
@@ -71,7 +68,7 @@ router.get("/current", async (req, res) => {
                 },
         });
     } catch (error) {
-        console.error("Error fetching subscription:", error);
+        failure("billing.current", error);
         res.status(500).json({ success: false, error: "Failed to fetch subscription" });
     }
 });
@@ -120,7 +117,7 @@ router.post("/subscribe", async (req, res) => {
 
         res.json({ success: true, data: { confirmationUrl: charge.confirmation_url } });
     } catch (error) {
-        console.error("Error creating subscription:", error);
+        failure("billing.subscribe", error);
         res.status(500).json({ success: false, error: "Failed to create subscription" });
     }
 });
@@ -156,7 +153,7 @@ router.get("/callback", async (req, res) => {
 
         res.redirect("/?subscription=success");
     } catch (error) {
-        console.error("Error activating subscription:", error);
+        failure("billing.callback", error);
         res.redirect("/?error=activation_failed");
     }
 });
@@ -184,7 +181,7 @@ router.post("/cancel", async (req, res) => {
 
         res.json({ success: true, message: "Subscription cancelled" });
     } catch (error) {
-        console.error("Error cancelling subscription:", error);
+        failure("billing.cancel", error);
         res.status(500).json({ success: false, error: "Failed to cancel subscription" });
     }
 });

@@ -46,3 +46,7 @@ prefix = "apps"
 
 [pos]
 embedded = false
+
+[network_access]
+allowed_navigation_hosts = []
+allowed_sources = []

@@ -1,3 +1,4 @@
+import { failure } from "../utils/telemetry.js";
 import express from "express";
 import database from "../utils/database.js";
 
@@ -22,7 +23,7 @@ router.post("/event", async (req, res) => {
         res.json({ success: true });
 
     } catch (err) {
-        console.error("Storefront analytics error:", err);
+        failure("storefront.event", err);
         res.status(500).json({ error: "Analytics failed" });
     }
 });

@@ -45,7 +45,7 @@
       trackOfferViews();
 
     } catch (error) {
-      console.error('Smart Offers Widget Error:', error);
+      // Keep storefront failures local.
     }
   }
 
@@ -82,7 +82,7 @@
       const data = await response.json();
       return data.offers || [];
     } catch (error) {
-      console.error('Error fetching offers:', error);
+      // Keep storefront failures local.
       return [];
     }
   }
@@ -404,7 +404,7 @@
         })
       });
     } catch (error) {
-      console.error('Error tracking event:', error);
+      // Keep storefront failures local.
     }
   }
 
@@ -510,7 +510,6 @@
    */
   function showBundleModal(offer) {
     // Implementation for modal display
-    console.log('Show bundle modal for offer:', offer);
   }
 
   // Initialize when script loads

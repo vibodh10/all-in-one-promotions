@@ -297,24 +297,6 @@ async function getSession(id) {
     }
 }
 
-/** Delete shop data */
-async function deleteShopData(shopId) {
-    if (USE_FIREBASE) {
-        const batch = pool.batch();
-        const offers = await pool.collection('offers').where('shopId', '==', shopId).get();
-        offers.docs.forEach(doc => batch.delete(doc.ref));
-        const analytics = await pool.collection('analytics_events').where('shopId', '==', shopId).get();
-        analytics.docs.forEach(doc => batch.delete(doc.ref));
-        batch.delete(pool.collection('subscriptions').doc(shopId));
-        await batch.commit();
-    } else {
-        await pool.query('DELETE FROM offers WHERE shop_id=$1', [shopId]);
-        await pool.query('DELETE FROM analytics_events WHERE shop_id=$1', [shopId]);
-        await pool.query('DELETE FROM subscriptions WHERE shop_id=$1', [shopId]);
-        await pool.query('DELETE FROM shop_tokens WHERE shop=$1', [shopId]);
-    }
-}
-
 /** Get offers by product ID */
 async function getOffersByProduct(productId, shopId) {
     const result = await pool.query(
@@ -348,28 +330,6 @@ async function getOffersByProduct(productId, shopId) {
         };
 
     });
-}
-
-async function saveShop({ shop, accessToken }) {
-    await pool.query(
-        `
-            INSERT INTO shop_tokens (shop, access_token, updated_at)
-            VALUES ($1, $2, now())
-                ON CONFLICT (shop)
-    DO UPDATE SET
-                access_token = EXCLUDED.access_token,
-                           updated_at = now()
-        `,
-        [shop, accessToken]
-    );
-}
-
-async function getShopByDomain(shop) {
-    const result = await pool.query(
-        "select shop, access_token from shop_tokens where shop = $1",
-        [shop]
-    );
-    return result.rows[0];
 }
 
 async function hasOverlappingOffer(shopId, products, schedule, excludeId = null) {
@@ -425,11 +385,8 @@ const database = {
     getAnalyticsEvents,
     getSubscription,
     saveSubscription,
-    getShopByDomain,
-    saveShop,
     saveSession,
     getSession,
-    deleteShopData,
     getOffersByProduct,
     hasOverlappingOffer
 };

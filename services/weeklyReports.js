@@ -1,3 +1,4 @@
+import { record } from "../utils/telemetry.js";
 import { Resend } from "resend";
 import pool from "../utils/db.js";
 
@@ -14,8 +15,6 @@ export async function sendWeeklyReports() {
 
     for (const shop of shops.rows) {
 
-        console.log("Processing shop:", shop);
-
         const stats = await pool.query(`
             SELECT
                 COUNT(*) FILTER (WHERE event_name='offer_view') AS impressions,
@@ -28,8 +27,6 @@ export async function sendWeeklyReports() {
         `, [shop.shop]);
 
         const data = stats.rows[0];
-
-        console.log("Stats:", data);
 
         const impressions = Number(data.impressions || 0);
         const clicks = Number(data.clicks || 0);
@@ -66,7 +63,7 @@ export async function sendWeeklyReports() {
             html
         });
 
-        console.log("EMAIL RESULT:", result);
+        record("report.delivery", result?.error ? "failed" : "ok");
 
     }
 

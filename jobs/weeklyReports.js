@@ -1,14 +1,15 @@
+import { failure, record } from "../utils/telemetry.js";
 import cron from "node-cron";
 import { sendWeeklyReports } from "../services/weeklyReports.js";
 
 cron.schedule("0 9 * * 1", async () => {
-    console.log("Running weekly reports...");
+    record("report.run", "started");
 
     try {
         await sendWeeklyReports();
-        console.log("Weekly reports sent");
+        record("report.run", "ok");
     } catch (err) {
-        console.error("Weekly reports failed:", err);
+        failure("report.run", err);
     }
 }, {
     timezone: "UTC"

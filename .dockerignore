@@ -1,0 +1,21 @@
+# The runtime uses a prebuilt frontend. Keep local configuration, developer
+# credentials, logs, Git history and test fixtures outside the build context.
+**
+!package.json
+!package-lock.json
+!index.js
+!app.js
+!middleware/*.js
+!routes/*.js
+!models/*.js
+!services/*.js
+!utils/*.js
+!jobs/*.js
+!frontend/dist/index.html
+!frontend/dist/assets/index-*.css
+!frontend/dist/assets/index-*.js
+
+**/.env*
+**/node_modules
+**/*.log
+.git

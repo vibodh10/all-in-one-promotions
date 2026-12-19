@@ -1,4 +1,5 @@
-import { authenticatedFetch } from "@shopify/app-bridge-utils";
+import { record, offerMessage } from "../telemetry.js";
+import { embeddedFetch } from "../api/embedded.js";
 import React, { useState, useCallback, useMemo } from "react";
 import {
     Page,
@@ -16,10 +17,8 @@ import {
     Banner,
     Thumbnail, EmptyState,
 } from "@shopify/polaris";
-import { ResourcePicker } from "@shopify/app-bridge/actions";
 import { useNavigate } from "react-router-dom";
 import { DeleteIcon } from "@shopify/polaris-icons";
-import { useAppBridge } from "@shopify/app-bridge-react";
 
 function getLocalDateTimeString(date) {
     const pad = (n) => String(n).padStart(2, "0");
@@ -29,8 +28,6 @@ function getLocalDateTimeString(date) {
 
 function OfferBuilder() {
     const navigate = useNavigate();
-    const app = useAppBridge();
-    const fetchFunction = authenticatedFetch(app);
 
     const now = new Date();
     const in7Days = new Date(now);
@@ -107,25 +104,19 @@ function OfferBuilder() {
     // -----------------------
     // PRODUCT PICKER
     // -----------------------
-    const openProductPicker = useCallback(() => {
-        const picker = ResourcePicker.create(app, {
-            resourceType: ResourcePicker.ResourceType.Product,
-            options: { selectMultiple: true },
-        });
-
-        picker.subscribe(ResourcePicker.Action.SELECT, (payload) => {
-            const selected = payload.selection.map((p) => ({
-                id: p.id,
-                title: p.title,
-                images: p.images,
-            }));
-
-            setOfferData((prev) => ({ ...prev, products: selected }));
+    const openProductPicker = useCallback(async () => {
+        try {
+            const selection = await window.shopify.resourcePicker({
+                type: "product", multiple: true, filter: { variants: false },
+            });
+            if (!selection) return;
+            const products = selection.map(({ id, title, images }) => ({ id, title, images }));
+            setOfferData(prev => ({ ...prev, products }));
             setErrors([]);
-        });
-
-        picker.dispatch(ResourcePicker.Action.OPEN);
-    }, [app]);
+        } catch {
+            setErrors(["Could not open the Shopify product picker. Try again."]);
+        }
+    }, []);
 
     const removeProduct = (id) => {
         setOfferData((prev) => ({
@@ -357,12 +348,8 @@ function OfferBuilder() {
                     : "draft",
             };
 
-            const params = new URLSearchParams(window.location.search);
-            const shop = params.get("shop");
-            const host = params.get("host");
-
-            const response = await fetchFunction(
-                `/api/offers?shop=${encodeURIComponent(shop)}&host=${encodeURIComponent(host)}`,
+            const response = await embeddedFetch(
+                "/api/offers",
                 {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
@@ -373,13 +360,14 @@ function OfferBuilder() {
             const data = await response.json();
 
             if (!response.ok) {
-                setErrors([data?.error || "Failed to save offer"]);
+                record("offers.create", "failed");
+                setErrors([offerMessage(data?.error, "Failed to save offer")]);
                 return;
             }
 
             navigate("/");
         } catch (error) {
-            console.error(error);
+            record("offers.create", "failed");
             setErrors(["Failed to save offer"]);
         }
     };

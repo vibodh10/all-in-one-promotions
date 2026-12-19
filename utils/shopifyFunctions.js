@@ -1,3 +1,4 @@
+import { record, failure } from "./telemetry.js";
 import { getStoreDefaults } from "./shopifyStore.js";
 import {getValidOfflineAccessToken} from "./tokenManager.js";
 
@@ -45,31 +46,16 @@ export async function shopifyGraphQL(
   const json = await response.json().catch(() => null);
 
   if (!response.ok) {
-    console.error("Shopify GraphQL HTTP error:", {
-      shop,
-      status: response.status,
-      requestId,
-      response: json,
-    });
-
-    throw new Error(
-        json?.errors?.[0]?.message ||
-        `Shopify API request failed with status ${response.status}`
-    );
+    record("graphql.request", "failed", { status: response.status, upstreamId: requestId });
+    // Preserve the missing-discount branch without propagating upstream messages.
+    const missing = json?.errors?.[0]?.message?.includes?.("does not exist");
+    throw new Error(missing ? "Resource does not exist" : "Shopify API request failed");
   }
 
   if (json?.errors?.length) {
-    console.error("Shopify GraphQL errors:", {
-      shop,
-      requestId,
-      errors: json.errors,
-    });
-
-    throw new Error(
-        json.errors
-            .map((error) => error.message)
-            .join("; ")
-    );
+    record("graphql.request", "failed", { upstreamId: requestId });
+    const missing = json.errors.some(e => e.message?.includes?.("does not exist"));
+    throw new Error(missing ? "Resource does not exist" : "Shopify GraphQL errors");
   }
 
   return json;
@@ -170,7 +156,7 @@ export async function createDiscount({ shop, accessToken }, offer) {
   const payload = response.data.discountAutomaticAppCreate;
 
   if (payload.userErrors.length) {
-    throw new Error(JSON.stringify(payload.userErrors));
+    throw new Error("Failed to create discount");
   }
 
   return {
@@ -218,12 +204,12 @@ export async function deleteDiscount({ shop, accessToken }, discountIds = []) {
       );
 
       if (errs.length && !missing) {
-        console.error("Delete error:", errs);
-        throw new Error(JSON.stringify(errs));
+        failure("discount.delete");
+        throw new Error("Failed to delete discount");
       }
 
       if (missing) {
-        console.warn("Discount already missing:", id);
+        record("discount.delete", "skipped");
       }
 
     } catch (err) {
@@ -231,7 +217,7 @@ export async function deleteDiscount({ shop, accessToken }, discountIds = []) {
       const msg = String(err?.message || err);
 
       if (msg.includes("does not exist")) {
-        console.warn("Discount already missing (caught):", id);
+        record("discount.delete", "skipped");
         continue;
       }
 
@@ -292,10 +278,7 @@ export async function isDiscountSafeToPromote(shop, discountId) {
         // Existing installations may not have granted the new scope yet.
         // Preserve current storefront behaviour until reauthorization occurs.
         if (!scopes.includes("read_rollouts")) {
-            console.warn("read_rollouts scope not granted yet; skipping rollout check", {
-                shop,
-                discountId,
-            });
+            record("discount.visibility", "skipped");
             return true;
         }
 
@@ -387,11 +370,7 @@ export async function isDiscountSafeToPromote(shop, discountId) {
             });
         });
     } catch (error) {
-        console.error("Failed to determine discount rollout visibility:", {
-            shop,
-            discountId,
-            error: error?.message || error,
-        });
+        failure("discount.visibility", error);
 
         // Once rollout access is granted, uncertainty must not result in an offer
         // being advertised to buyers who might not receive it.

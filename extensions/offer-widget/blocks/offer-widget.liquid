@@ -131,7 +131,6 @@
   </style>
 
   <script>
-  console.log("VERSION: CUSTOM_UNIT_LABEL");
 
   (function () {
 
@@ -157,7 +156,7 @@
           metadata,
           shop
         })
-      }).catch(err => console.warn("Analytics error:", err));
+      }).catch(() => { /* Analytics is best effort. */ });
 
     }
 
@@ -198,7 +197,7 @@
 
       })
       .catch(err => {
-        console.error("Offer fetch error:", err);
+        // Avoid logging response data on the storefront.
         root.style.display = "none";
       });
 
@@ -547,11 +546,6 @@
           window.location.href="/cart";
 
         } catch(err) {
-
-          console.error(
-            "Add to cart error:",
-            err
-          );
 
           btn.disabled = false;
           btn.textContent = "Add to cart";

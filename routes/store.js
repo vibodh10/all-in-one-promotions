@@ -1,11 +1,11 @@
+import { failure } from "../utils/telemetry.js";
 import express from "express";
-import { verifyRequest } from "../middleware/auth.js";
 import { getStoreDefaults } from "../utils/shopifyStore.js";
 import { shopifyGraphQL } from "../utils/shopifyFunctions.js";
 
 const router = express.Router();
 
-router.get("/defaults", verifyRequest, async (req, res) => {
+router.get("/defaults", async (req, res) => {
     try {
 
         const defaults = await getStoreDefaults(
@@ -17,7 +17,7 @@ router.get("/defaults", verifyRequest, async (req, res) => {
         res.json(defaults);
 
     } catch (err) {
-        console.error(err);
+        failure("store.defaults", err);
         res.status(500).json({ error: "Failed to load store defaults" });
     }
 });

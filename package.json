@@ -5,6 +5,8 @@
   "main": "index.js",
   "type": "module",
   "scripts": {
+    "test:onboarding:db": "node scripts/test-onboarding-db.js",
+    "test:privacy": "node scripts/test-privacy.js",
     "dev": "concurrently \"node index.js\" \"cd frontend && npm run dev\"",
     "start": "node index.js"
   },

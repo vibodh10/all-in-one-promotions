@@ -1,3 +1,4 @@
+import { record } from "../telemetry.js";
 import React, { useState, useEffect } from 'react';
 import {
     Page,
@@ -68,7 +69,7 @@ function Settings() {
                 }));
             }
         } catch (err) {
-            console.error('Error fetching settings:', err);
+            record("settings.read", "failed");
             setError('Failed to load settings.');
         }
     };
@@ -90,7 +91,7 @@ function Settings() {
 
             setSuccess('Settings saved successfully!');
         } catch (err) {
-            console.error('Error saving settings:', err);
+            record("settings.save", "failed");
             setError('Failed to save settings. Please try again.');
         } finally {
             setSaving(false);

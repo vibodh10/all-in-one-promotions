@@ -3,7 +3,6 @@ import { AppProvider, Frame } from "@shopify/polaris";
 import "@shopify/polaris/build/esm/styles.css";
 import enTranslations from "@shopify/polaris/locales/en.json";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
-import { useAppBridge } from "@shopify/app-bridge-react";
 
 import Dashboard from "./pages/Dashboard.jsx";
 import OfferBuilder from "./pages/OfferBuilder.jsx";
@@ -12,10 +11,10 @@ import OfferEdit from "./pages/OfferEdit.jsx";
 import Analytics from "./pages/Analytics.jsx";
 import Settings from "./pages/Settings.jsx";
 
-export default function App() {
+export default function App({ initialPath = "/" }) {
     return (
         <AppProvider i18n={enTranslations}>
-            <MemoryRouter initialEntries={["/"]}>
+            <MemoryRouter initialEntries={[initialPath]}>
                 <Frame>
                     <Routes>
                         <Route path="/" element={<Dashboard />} />

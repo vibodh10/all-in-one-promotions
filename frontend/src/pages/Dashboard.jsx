@@ -1,3 +1,4 @@
+import { record } from "../telemetry.js";
 import React, { useState, useEffect } from 'react';
 import {
     Page,
@@ -22,30 +23,14 @@ function Dashboard() {
     const [topOffers, setTopOffers] = useState([]);
     const [showContent, setShowContent] = useState(false);
 
-    const [tokenMigration, setTokenMigration] = useState({
-        checking: true,
-        migrating: false,
-        migrated: false,
-        migrationAllowed: false,
-        message: '',
-        error: ''
-    });
-
-    const [tokenVerification, setTokenVerification] = useState({
-        verifying: false,
-        success: false,
-        message: '',
-        shopName: '',
-        error: ''
-    });
-
     useEffect(() => {
         fetchDashboardData();
-        fetchTokenMigrationStatus();
     }, []);
 
     const fetchDashboardData = async () => {
-        console.log("FETCH DASHBOARD CALLED");
+        record("dashboard.load", "started");
+        let loaded = false;
+        let requestId;
 
         try {
             setLoading(true);
@@ -54,129 +39,20 @@ function Dashboard() {
                 params: { period: '30d' },
             });
 
+            requestId = response.headers?.["x-oban-request-id"];
             setMetrics(response.data.data);
             setTopOffers(response.data.data.topPerformingOffers || []);
+            loaded = true;
         } catch (error) {
-            console.error('Error fetching dashboard data:', error);
+            record("dashboard.load", "failed", requestId);
         } finally {
             setLoading(false);
 
             // slight delay so the skeleton doesn't snap away instantly
             setTimeout(() => {
                 setShowContent(true);
+                if (loaded) record("dashboard.ready", "ok", requestId);
             }, 150);
-        }
-    };
-
-    const fetchTokenMigrationStatus = async () => {
-        try {
-            const response = await api.get(
-                '/admin/token-migration-status'
-            );
-
-            const data = response.data.data;
-
-            setTokenMigration((current) => ({
-                ...current,
-                checking: false,
-                migrated: Boolean(data.migrated),
-                migrationAllowed: Boolean(data.migrationAllowed),
-                error: ''
-            }));
-        } catch (error) {
-            console.error(
-                'Error checking token migration status:',
-                error
-            );
-
-            setTokenMigration((current) => ({
-                ...current,
-                checking: false,
-                error:
-                    error.response?.data?.error ||
-                    'Unable to check the Shopify access status.'
-            }));
-        }
-    };
-
-    const migrateExpiringOfflineToken = async () => {
-        setTokenMigration((current) => ({
-            ...current,
-            migrating: true,
-            message: '',
-            error: ''
-        }));
-
-        try {
-            const response = await api.post(
-                '/admin/migrate-expiring-token'
-            );
-
-            setTokenMigration((current) => ({
-                ...current,
-                migrating: false,
-                migrated: true,
-                message:
-                    response.data.message ||
-                    'Shopify access was successfully updated.',
-                error: ''
-            }));
-        } catch (error) {
-            console.error(
-                'Error migrating Shopify access token:',
-                error
-            );
-
-            setTokenMigration((current) => ({
-                ...current,
-                migrating: false,
-                error:
-                    error.response?.data?.error ||
-                    'The Shopify access update failed.'
-            }));
-        }
-    };
-
-
-    const verifyAccessToken = async () => {
-        setTokenVerification({
-            verifying: true,
-            success: false,
-            message: '',
-            shopName: '',
-            error: ''
-        });
-
-        try {
-            const response = await api.post(
-                '/admin/verify-access-token'
-            );
-
-            setTokenVerification({
-                verifying: false,
-                success: true,
-                message:
-                    response.data.message ||
-                    'The Shopify access token is valid.',
-                shopName:
-                    response.data.data?.shopName || '',
-                error: ''
-            });
-        } catch (error) {
-            console.error(
-                'Error verifying Shopify access token:',
-                error
-            );
-
-            setTokenVerification({
-                verifying: false,
-                success: false,
-                message: '',
-                shopName: '',
-                error:
-                    error.response?.data?.error ||
-                    'The Shopify access token could not be verified.'
-            });
         }
     };
 
@@ -195,9 +71,9 @@ function Dashboard() {
         { title: 'Active Offers', value: metrics?.totalOffers || 0 },
         { title: 'Impressions', value: metrics?.totalImpressions || 0 },
         { title: 'Clicks', value: metrics?.totalClicks || 0 },
-        // { title: 'Conversions', value: metrics?.totalConversions || 0 },
-        // { title: 'Revenue', value: formatCurrency(metrics?.totalRevenue || 0) },
-        // { title: 'Conversion Rate', value: formatPercent(metrics?.conversionRate || 0) }
+        { title: 'Conversions', value: metrics?.totalConversions || 0 },
+        { title: 'Revenue', value: formatCurrency(metrics?.totalRevenue || 0) },
+        { title: 'Conversion Rate', value: formatPercent(metrics?.conversionRate || 0) }
     ];
 
     const offerRows = topOffers.map(offer => [
@@ -208,11 +84,6 @@ function Dashboard() {
         formatCurrency(offer.revenue),
         formatPercent(offer.conversionRate)
     ]);
-
-    const showTokenMigrationCard =
-        !tokenMigration.checking &&
-        tokenMigration.migrationAllowed &&
-        (!tokenMigration.migrated || tokenMigration.message);
 
     return (
         <Page
