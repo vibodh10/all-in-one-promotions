@@ -2,7 +2,7 @@ import { bindVerifiedShop, failure, record, shopifyLogger, supportId } from "../
 import { OnboardingError, verifiedIdentity } from "../services/identity.js";
 import { ensureOnboarded } from "../utils/tokenManager.js";
 import "@shopify/shopify-api/adapters/node";
-import { shopifyApi, LATEST_API_VERSION } from "@shopify/shopify-api";
+import { shopifyApi } from "@shopify/shopify-api";
 
 const scopes = (
     process.env.SHOPIFY_SCOPES
@@ -18,7 +18,7 @@ export const shopify = shopifyApi({
     apiSecretKey: process.env.SHOPIFY_API_SECRET,
     scopes,
     hostName: (process.env.HOST || "").replace(/https?:\/\//, ""),
-    apiVersion: LATEST_API_VERSION,
+    apiVersion: "2026-10",
     isEmbeddedApp: true,
 });
 

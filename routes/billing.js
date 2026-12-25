@@ -1,7 +1,7 @@
 // routes/billing.js
 
 import express from "express";
-import { shopifyApi, LATEST_API_VERSION } from "@shopify/shopify-api";
+import { shopifyApi } from "@shopify/shopify-api";
 import database from "../utils/database.js";
 import { failure, shopifyLogger } from "../utils/telemetry.js";
 
@@ -14,7 +14,7 @@ const shopify = shopifyApi({
     apiSecretKey: process.env.SHOPIFY_API_SECRET,
     scopes: process.env.SHOPIFY_SCOPES.split(","),
     hostName: process.env.HOST.replace(/https?:\/\//, ""),
-    apiVersion: LATEST_API_VERSION,
+    apiVersion: "2026-10",
     isEmbeddedApp: true,
 });
 
